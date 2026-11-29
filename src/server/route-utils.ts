@@ -26,8 +26,8 @@ export function clientIdFrom(xff: string | null, hops = Number(process.env.TRUST
 }
 export const clientId = (req: Request) => clientIdFrom(req.headers.get("x-forwarded-for"));
 
-import { rateLimit } from "./ratelimit";
+import { sharedRateLimit } from "./ratelimit-shared";
 /** Returns a 429 Response when this client has made too many requests to the bucket recently; null otherwise. Deploy behind a proxy that sets x-forwarded-for. */
-export function tooMany(req: Request, bucket: string, max: number, windowSec: number): Response | null {
-  return rateLimit(`${bucket}:${clientId(req)}`, max, windowSec * 1000) ? null : Response.json({ error: "Too many requests. Please wait a moment and try again." }, { status: 429, headers: { "Retry-After": String(windowSec) } });
+export async function tooMany(req: Request, bucket: string, max: number, windowSec: number): Promise<Response | null> {
+  return (await sharedRateLimit(await getRepo(), `${bucket}:${clientId(req)}`, max, windowSec * 1000)) ? null : Response.json({ error: "Too many requests. Please wait a moment and try again." }, { status: 429, headers: { "Retry-After": String(windowSec) } });
 }

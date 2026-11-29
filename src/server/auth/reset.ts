@@ -1,6 +1,6 @@
 
 import { createHash, randomBytes } from "node:crypto";
-import { rateLimit } from "../ratelimit";
+import { sharedRateLimit } from "../ratelimit-shared";
 import type { Repo } from "../repo";
 import { sendRaw } from "../notify";
 import {
@@ -36,7 +36,7 @@ export async function requestReset(
   if (
     !email ||
     email.length > 120 ||
-    !rateLimit(`reset:${email}`, 3, 3600_000, now)
+    !(await sharedRateLimit(repo, `reset:${email}`, 3, 3600_000, now))
   ) {
     return generic;
   }

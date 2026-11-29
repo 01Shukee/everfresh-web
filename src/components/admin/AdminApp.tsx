@@ -7,12 +7,13 @@ import { AdminVip } from "./AdminVip";
 import { AdminCatering } from "./AdminCatering";
 import { AdminSite, AdminInbox } from "./AdminSite";
 import { AdminTeam, AdminAccount } from "./AdminTeam";
+import { AdminTraffic } from "./AdminTraffic";
 import { AdminFoodSettings } from "./AdminFoodSettings";
 import { AdminMenu } from "./AdminMenu";
 import { can, type Role } from "@/lib/permissions";
 import "./admin-categories.css";
 
-type Tab = "orders" | "menu" | "categories" | "delivery" | "vip" | "vocational" | "catering" | "website" | "messages" | "team" | "account";
+type Tab = "orders" | "menu" | "categories" | "delivery" | "vip" | "vocational" | "catering" | "website" | "traffic" | "messages" | "team" | "account";
 const api = async (url: string, method = "GET", body?: unknown) => {
   const r = await fetch(url, { method, headers: body ? { "Content-Type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
   if (r.status === 401) { location.reload(); throw new Error("Signed out"); }
@@ -25,7 +26,7 @@ export interface Me { name: string; email: string; role: Role; mustChangePasswor
 const TABS: { id: Tab; label: string; show: (r: Role) => boolean }[] = [
   { id: "orders", label: "Orders", show: (r) => can(r, "food", false) }, { id: "menu", label: "Menu items", show: (r) => can(r, "food", false) }, { id: "categories", label: "Categories", show: (r) => can(r, "food", false) }, { id: "delivery", label: "Delivery and pickup", show: (r) => can(r, "food", false) }, { id: "vip", label: "VIP menu", show: (r) => can(r, "food", false) },
   { id: "vocational", label: "Vocational studies", show: (r) => can(r, "vocational", false) }, { id: "catering", label: "Event catering", show: (r) => can(r, "catering", false) },
-  { id: "website", label: "Website", show: (r) => can(r, "content", false) || can(r, "settings", false) }, { id: "messages", label: "Messages", show: (r) => can(r, "inbox", false) },
+  { id: "website", label: "Website", show: (r) => can(r, "content", false) || can(r, "settings", false) }, { id: "traffic", label: "Traffic", show: (r) => can(r, "settings", false) }, { id: "messages", label: "Messages", show: (r) => can(r, "inbox", false) },
   { id: "team", label: "Team and security", show: (r) => can(r, "users", false) }, { id: "account", label: "My account", show: () => true },
 ];
 /** The tabs are a convenience only. Every request is authorised again on the server by role and URL path. */
@@ -37,7 +38,7 @@ export function AdminApp({ me }: { me: Me }) {
         <nav className="admin-tabs" aria-label="Admin sections">{tabs.map((t) => <button key={t.id} className={tab === t.id ? "on" : ""} aria-pressed={tab === t.id} disabled={locked && t.id !== "account"} onClick={(e) => { setTab(t.id); e.currentTarget.scrollIntoView?.({ inline: "center", block: "nearest", behavior: "smooth" }); }}>{t.label}</button>)}</nav>
         <span className="small who">{me.name} · {me.role.replace(/_/g, " ")}</span><button className="linkbtn" onClick={async () => { await api("/api/admin/logout", "POST"); location.reload(); }}>Sign out</button></div>
       {tab === "orders" && <Orders />}{tab === "menu" && <AdminMenu />}{tab === "categories" && <Categories />}{tab === "delivery" && <AdminFoodSettings />}{tab === "vip" && <AdminVip />}{tab === "vocational" && <AdminVoc />}{tab === "catering" && <AdminCatering />}
-      {tab === "website" && <AdminSite role={me.role} />}{tab === "messages" && <AdminInbox />}{tab === "team" && <AdminTeam />}{tab === "account" && <AdminAccount forced={me.mustChangePassword} needs2fa={!!me.needs2fa} enabled={!!me.twoFactor} />}
+      {tab === "website" && <AdminSite role={me.role} />}{tab === "traffic" && <AdminTraffic />}{tab === "messages" && <AdminInbox />}{tab === "team" && <AdminTeam />}{tab === "account" && <AdminAccount forced={me.mustChangePassword} needs2fa={!!me.needs2fa} enabled={!!me.twoFactor} />}
     </div>
   );
 }
