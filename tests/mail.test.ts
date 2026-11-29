@@ -67,7 +67,7 @@ test("staff password reset: single use, expires, hashed at rest, strong password
   const after = (await repo.docGet<User>("user", u.id))!; assert.equal(after.sessionVersion, tokenBefore + 1); assert.notEqual(after.passwordHash, u.passwordHash); assert.ok(await (await import("../src/server/auth")).verifyPassword("a-brand-new-password", after.passwordHash));
   assert.equal((await completeReset(repo, token, "another-new-password", NOW.getTime() + 61_000)).status, 400);
   resetRateLimits(); await requestReset(repo, "staff@example.com", NOW.getTime()); const t2 = /\/admin\/reset\/([\w-]+)/.exec((await outbox(repo)).filter((m) => m.kind === "reset").pop()!.text)![1]; assert.equal((await completeReset(repo, t2, "yet-another-password", NOW.getTime() + 31 * 60_000)).status, 400);
-  resetRateLimits(); for (let i = 0; i < 6; i++) await requestReset(repo, "staff@example.com", NOW.getTime()); assert.equal((await outbox(repo)).filter((m) => m.kind === "reset").length, 2 + 3); // 2 earlier requests + only 3 of the next 6 allowed per hour
+  resetRateLimits(); for (let i = 0; i < 6; i++) await requestReset(repo, "staff@example.com", NOW.getTime()); assert.equal((await outbox(repo)).filter((m) => m.kind === "reset").length, 2 + 1); // 2 earlier requests; the hourly allowance of 3 is shared by every server, so only 1 more is allowed even right after a "restart"
   const au = JSON.stringify(await listAudit(repo)); assert.ok(au.includes("password_reset_completed") && au.includes("password_reset_requested") && !au.includes(token) && !au.includes("a-brand-new-password"));
 });
 void cats; void items; void hashPassword;

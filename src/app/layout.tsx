@@ -4,6 +4,7 @@ import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { CartProvider } from "@/components/order/CartProvider";
 import { CartDrawer } from "@/components/order/CartDrawer";
+import { TrafficBeacon } from "@/components/TrafficBeacon";
 import { getRepo, whatsappDigitsFor } from "@/server/runtime";
 import { getSettings } from "@/server/site/settings";
 import "./globals.css";
@@ -37,6 +38,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(s) }} />
         <a href="#main" className="skip">Skip to content</a>
+        <TrafficBeacon />
         <CartProvider>
           <SiteHeader brand={{ name: s.business.name, emblemUrl: s.brand.emblemUrl }} />
           <main id="main">{children}</main>

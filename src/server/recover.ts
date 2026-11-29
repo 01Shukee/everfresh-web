@@ -1,5 +1,5 @@
 
-import { rateLimit } from "./ratelimit";
+import { sharedRateLimit } from "./ratelimit-shared";
 import type { Repo } from "./repo";
 import { sendRaw } from "./notify";
 import type { Application } from "./voc/model";
@@ -50,7 +50,7 @@ export async function recoverRecords(
     };
   }
 
-  if (!rateLimit(`recover:${email}`, 3, 3600_000, now)) {
+  if (!(await sharedRateLimit(repo, `recover:${email}`, 3, 3600_000, now))) {
     return generic;
   }
 

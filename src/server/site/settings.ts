@@ -46,7 +46,7 @@ contact: {
   faqs: [],
 });
 /** Stored sections override the defaults; a section that was never saved keeps its default. */
-export async function getSettings(repo: Repo): Promise<SiteSettings> {
+async function loadSettings(repo: Repo): Promise<SiteSettings> {
   const st = (await repo.docGet<Partial<SiteSettings>>("site", "main")) ?? {};
   const d = defaultSettings();
   const merged = {
@@ -138,5 +138,22 @@ case "contact": {
   }
 }
 export async function saveSection(repo: Repo, section: Section, raw: unknown): Promise<R<unknown>> {
-  const v = validateSection(section, raw); if (!v.ok) return v; const st = (await repo.docGet<Record<string, unknown>>("site", "main")) ?? {}; st[section] = v.value; await repo.docPut("site", "main", st); return v;
+  const v = validateSection(section, raw); if (!v.ok) return v; const st = (await repo.docGet<Record<string, unknown>>("site", "main")) ?? {}; st[section] = v.value; await repo.docPut("site", "main", st); clearSettingsCache(repo); return v;
+}
+
+/** Short-lived memory cache for the site settings. Every page reads them (footer, contact details), so during a rush this saves a database read on every request: cache-aside with a short TTL.
+ *  - On in production only (SETTINGS_CACHE_MS overrides it; 0 turns it off). Tests and local development always read fresh.
+ *  - Saving a section in the admin clears it straight away on that server; other servers catch up within the TTL.
+ *  - Requests arriving at the same moment share ONE database read, so an expired entry cannot cause a stampede. */
+const settingsTtl = () => { const v = Number(process.env.SETTINGS_CACHE_MS ?? (process.env.NODE_ENV === "production" ? 20_000 : 0)); return Number.isFinite(v) && v > 0 ? v : 0; };
+const settingsCache = new WeakMap<Repo, { at: number; v?: SiteSettings; p?: Promise<SiteSettings> }>();
+export function clearSettingsCache(repo: Repo) { settingsCache.delete(repo); }
+export async function getSettings(repo: Repo): Promise<SiteSettings> {
+  const ttl = settingsTtl(); if (!ttl) return loadSettings(repo);
+  const hit = settingsCache.get(repo);
+  if (hit?.v && Date.now() - hit.at < ttl) return structuredClone(hit.v);
+  if (hit?.p) return structuredClone(await hit.p);
+  const p = loadSettings(repo).then((v) => { settingsCache.set(repo, { at: Date.now(), v }); return v; }, (e) => { settingsCache.delete(repo); throw e; });
+  settingsCache.set(repo, { at: hit?.at ?? 0, v: hit?.v, p });
+  return structuredClone(await p);
 }

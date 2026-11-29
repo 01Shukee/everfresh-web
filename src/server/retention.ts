@@ -1,6 +1,8 @@
 import type { Application } from "./voc/model";
 import type { Repo } from "./repo";
 import type { OutboxItem } from "./email";
+import { purgeRateLimits } from "./ratelimit-shared";
+import { purgeTraffic } from "./traffic";
 
 const DAY = 86_400_000;
 export const RETENTION = { abandonedOrderDays: 30, unpaidApplicationDays: 90, sentEmailDays: 30, handledMessageDays: 365, auditDays: 400 };
@@ -13,5 +15,6 @@ export async function runRetention(repo: Repo, now = Date.now()) {
   for (const m of await repo.docList<OutboxItem>("outbox")) if (m.status === "sent" && m.createdAt < cut(RETENTION.sentEmailDays)) { await repo.docDelete("outbox", m.id); out.sentEmails++; }
   for (const m of await repo.docList<{ id: string; status: string; createdAt: string; idempotencyKey: string }>("contact")) if (m.status === "handled" && m.createdAt < cut(RETENTION.handledMessageDays)) { await repo.docDelete("contact", m.id); await repo.docDelete("idx", `cmkey:${m.idempotencyKey}`); out.handledMessages++; }
   for (const a of await repo.docList<{ at: string; id?: string }>("audit")) if (a.at < cut(RETENTION.auditDays) && a.id) { await repo.docDelete("audit", a.id); out.auditEntries++; }
+  await purgeTraffic(repo, now); await purgeRateLimits(repo, now);   // old traffic counts and spent rate-limit counters
   return out;
 }
